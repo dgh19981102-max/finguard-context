@@ -1,0 +1,150 @@
+modules:
+  jira:globalPage:
+    - key: finguard-global-hub
+      resource: main-ui-kit/entry
+      resolver:
+        function: resolver
+      render: native
+      title: FinGuard Regulatory Hub
+  jira:issuePanel:
+    - key: finguard-issue-panel
+      resource: main-ui-kit/entry-2
+      resolver:
+        function: resolver-2
+      render: native
+      title: FinGuard Compliance Audit
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  confluence:contentBylineItem:
+    - key: finguard-policy-byline
+      resource: main-ui-kit/entry-3
+      resolver:
+        function: resolver
+      render: native
+      title: FinGuard Policy Impact
+      tooltip: Inspect Jira changes governed by this Confluence compliance policy
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:workflowValidator:
+    - key: finguard-compliance-gate
+      name: FinGuard Regulatory Release Gate
+      description: Blocks Jira workflow transitions when FinGuard detects BLOCKED or ESCALATED_HUMAN_REVIEW risk without SHA-256 Four-Eyes approval.
+      projectTypes:
+        - team-managed
+        - company-managed
+      expression: "!issue.labels.includes('finguard-blocked') && !issue.labels.includes('finguard-escalated_human_review') && (issue.properties['finguard_gate'] == null || issue.properties['finguard_gate'].gatePassed == true)"
+      errorMessage: FinGuard Release Gate BLOCKED. This financial change requires Four-Eyes Approval in the FinGuard Compliance Audit panel (SHA-256 ledger) before transitioning.
+  trigger:
+    - key: finguard-issue-sync
+      function: issue-sync-fn
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+  llm:
+    - key: finguard-claude-llm
+      model:
+        - claude
+  rovo:skill:
+    - key: finguard-audit-skill
+      source:
+        dir: skills/finguard-audit
+      dependencies:
+        tools:
+          - audit-jira-change
+          - run-hybrid-dual-audit
+          - query-regulatory-graph
+          - record-compliance-decision
+  rovo:mcp:
+    - key: finguard-mcp-server
+      name: FinGuard Compliance MCP
+      tools:
+        - audit-jira-change
+        - run-hybrid-dual-audit
+        - query-regulatory-graph
+        - record-compliance-decision
+  action:
+    - key: audit-jira-change
+      name: Audit Jira Financial Change
+      function: audit-change-fn
+      actionVerb: GET
+      description: Run deterministic 6-domain financial compliance checks and match Confluence SOPs for a Jira issue.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          description: The key of the Jira issue to audit (e.g. FIN-1).
+    - key: run-hybrid-dual-audit
+      name: Run Hybrid 45/55 Dual-Engine Compliance Audit
+      function: hybrid-audit-fn
+      actionVerb: GET
+      description: Execute parallel 45% deterministic rules + 55% native Forge Claude arbitration with Round-2 cross-examination, anti-prompt-injection veto, and workflow Release Gate sync.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          description: Jira issue key to evaluate via Neuro-Symbolic 45/55 dual-engine arbitration (e.g. FIN-4).
+    - key: query-regulatory-graph
+      name: Query Regulatory Teamwork Graph
+      function: query-graph-fn
+      actionVerb: GET
+      description: Query Atlassian Teamwork Graph context and organizational blast radius for a Jira issue.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          description: Optional Jira issue key to enrich Teamwork Graph blast radius analysis.
+    - key: record-compliance-decision
+      name: Record Compliance Decision
+      function: record-decision-fn
+      actionVerb: CREATE
+      description: Persist a compliance approval or block decision in Forge KVS and post an audit comment on Jira.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          description: Jira issue key to stamp with the compliance decision.
+        decision:
+          title: Compliance Decision
+          type: string
+          description: Decision outcome such as APPROVED, CONDITIONAL, or BLOCKED.
+        rationale:
+          title: Decision Rationale
+          type: string
+          description: Short justification for the recorded governance decision.
+  function:
+    - key: resolver
+      handler: jira-global-page.handler
+    - key: resolver-2
+      handler: jira-issue-panel.handler
+    - key: issue-sync-fn
+      handler: jira-global-page.runIssueTrigger
+    - key: audit-change-fn
+      handler: jira-global-page.auditJiraChangeAction
+    - key: hybrid-audit-fn
+      handler: jira-global-page.runHybridDualAuditAction
+    - key: query-graph-fn
+      handler: jira-global-page.queryRegulatoryGraphAction
+    - key: record-decision-fn
+      handler: jira-global-page.recordComplianceDecisionAction
+resources:
+  - key: main-ui-kit
+    path: src/frontend/main-ui-kit
+    entry:
+      entry: jira-global-page.jsx
+      entry-2: jira-issue-panel.jsx
+      entry-3: confluence-byline.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:confluence-content.summary
+    - search:confluence
+    - storage:app
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:project:atlassian
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/29c56b43-b6c6-4c30-a3b4-e752a177083b
