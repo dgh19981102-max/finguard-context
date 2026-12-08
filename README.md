@@ -11,7 +11,7 @@
 
 - **Installation URL (Jira + Confluence):** https://developer.atlassian.com/console/install/29c56b43-b6c6-4c30-a3b4-e752a177083b?signature=AYABeJ4xVjsabfEVxQuZISbgDBgAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB7pUyXxC4thoCVGzD8m1clQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDM%2B5CvBVUkXyOycncQIBEIA7O0Cm%2BCEKJ%2Fk8Lv4TPH9lHThtZGDXj3dF9j9DIyBhZl6HJY7Af0v57WZpSrY9yljiSSHRtFIUbpv2kr4AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgEuZbcIIu5w9h%2BKT%2ByJjGaJAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMoHdrMRY9NFR1k2VoAgEQgDv1FsapSkXBlmGY98T4i5hzZQ9Pc46jdc%2FuiDOTgIhd7M93Q8Ez5EWtMX0y9VRzQx0vLk368dhSzfnsoQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAXs1h%2FDZxpeGNRwkzTVyHpwAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzGnpLESqz77dd25RcCARCAO2MBLeVBpsG61q7B%2BKFKyzkZ8UtGznQSStNALr01ap6IVgeuOSHufwRQS4VmVXeTH%2FdERBCvfYwEdt5GAgAAAAAMAAAQAAAAAAAAAAAAAAAAAI350x%2FNzIp39zMNB8I9ms%2F%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIqJ4wc2UFHCB%2BIqVgmnhirqLKFzZszpk5PpOAE01YVMm0bStW0ZTsi3U1L4AA5P4SHwk7%2F9TVeGIjedtPr5VhlMNs%3D&product=confluence&product=jira
 - **Public GitHub Repository:** https://github.com/dgh19981102-max/finguard-context
-- **Demo Video (YouTube, 4:26):** https://youtu.be/zGRr6QOLMAs
+- **Demo Video (YouTube, 3:37):** https://youtu.be/F5Xy1EjOo8Y
 - **Privacy Policy:** https://github.com/dgh19981102-max/finguard-context/blob/main/PRIVACY.md
 - **Forge App ID:** `ari:cloud:ecosystem::app/29c56b43-b6c6-4c30-a3b4-e752a177083b`
 - **Production Release:** `2.1.0` (Eligible for **Runs on Atlassian** — zero external network egress)
@@ -93,4 +93,4 @@ forge lint
 # Expected: No issues found. (including 2027 app.rovo metadata validation)
 ```
 
-All compliance rules, dual-engine arbitration thresholds, Round-2 escalation boundaries, SHA-256 hash chaining verification, bot-comment isolation filters, Policy Drift calculations, and release gate state machines are covered by 18 deterministic Node.js unit tests in `tests/complianceEngine.test.js`.
+All compliance rules, dual-engine arbitration thresholds, Round-2 escalation boundaries, SHA-256 hash chaining verification, bot-comment isolation filters, Policy Drift calculations, and release gate state machines are covered by 26 deterministic Node.js unit tests in `tests/complianceEngine.test.js`.
