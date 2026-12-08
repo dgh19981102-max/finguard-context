@@ -1,7 +1,7 @@
 # FinGuard Context — Neuro-Symbolic Financial Regulatory Governance for Jira & Confluence
 
 > **Codegeist 2026 Target Category:** Apps for Specialized Industries  
-> **Bonus Integrations:** Best Agents (`rovo:skill` + `action`), Best Atlassian MCP (`rovo:mcp` + `SKILL.md`), Teamwork Graph (`/graphql/twg`), Runs on Atlassian (`2.0.0` Production Ready)
+> **Bonus Integrations:** **Best Atlassian MCP (`rovo:mcp` 6 Tools + `SKILL.md v5.0` + Live MCP Workbench)**, Best Agents (`rovo:skill` + `action`), Teamwork Graph (`/graphql/twg`), Runs on Atlassian (`2.1.0` Production Ready)
 
 **FinGuard Context** turns Jira and Confluence into a verifiable, regulator-ready financial change-governance cockpit. Built natively on Atlassian Forge (`Runs on Atlassian`, zero external data egress), it pairs a **45% deterministic 6-domain regulatory rule engine** with **55% Atlassian-hosted Claude (`@forge/llm`)** semantic arbitration, automatic **Round-2 Cross-Examination**, an **Anti-Prompt-Injection Hard Veto**, an **AI Policy-to-Code Compiler** with Policy Drift simulation, a **SHA-256 hash-chained Four-Eyes ledger**, and a **Jira Workflow Release Gate** (`jira:workflowValidator`).
 
@@ -14,8 +14,8 @@
 - **Demo Video (YouTube, 4:26):** https://youtu.be/zGRr6QOLMAs
 - **Privacy Policy:** https://github.com/dgh19981102-max/finguard-context/blob/main/PRIVACY.md
 - **Forge App ID:** `ari:cloud:ecosystem::app/29c56b43-b6c6-4c30-a3b4-e752a177083b`
-- **Production Release:** `2.0.0` (Eligible for **Runs on Atlassian** — zero external network egress)
-- **Zero-Key Judge Experience:** No third-party LLM API keys or external servers are required. FinGuard calls Atlassian-hosted Claude natively via `@forge/llm` and includes built-in HKMA/SEC SOP sample templates (`BUILTIN_DEMO_SOPS`) for blank test sites.
+- **Production Release:** `2.1.0` (Eligible for **Runs on Atlassian** — zero external network egress)
+- **Zero-Key Judge Experience:** No third-party LLM API keys or external servers are required. FinGuard calls Atlassian-hosted Claude natively via `@forge/llm` and includes 3 cross-jurisdictional sample SOP templates (`BUILTIN_DEMO_SOPS`: **HKMA**, **SEC/Fed**, and **EU DORA Art. 11**) plus 1-click What-If presets for blank test sites.
 
 ---
 
@@ -57,13 +57,13 @@ Financial change compliance breaks at both extremes:
 
 | Capability | Forge Module / API | Governance Impact |
 |---|---|---|
-| **Executive Governance Hub** | `jira:globalPage` (UI Kit `render: native`) | Portfolio telemetry KPIs, `DonutChart`, `BarChart`, policy strictness profiles (`Standard Banking`, `Strict HKMA-MAS`, `Advisory / Sandbox`), SHA-256 Ledger & Teamwork Graph viewer |
-| **Dual-Engine Issue Cockpit** | `jira:issuePanel` | 5-stage `ProgressTracker`, side-by-side 45%/55% breakdown, Round-2 escalation alert, **What-If Remediation Simulator**, **Red-Team Anti-Injection Simulator**, auditor-ready Markdown export |
-| **AI Policy-to-Code Compiler** | `@forge/llm` + Confluence CQL | Compiles Confluence SOP prose (or built-in HKMA/SEC samples) into executable deterministic rules and previews **Policy Drift** across existing Jira issues |
+| **Executive Governance Hub** | `jira:globalPage` (UI Kit `render: native`) | Portfolio telemetry KPIs, `DonutChart`, `BarChart`, **`Run AI Sweep`** live batch arbitration, **`CRO Board Report`** Markdown export, **`Release Gate`** table column, SHA-256 Ledger & **`Run Tamper Self-Test`** cryptographic proof |
+| **Dual-Engine Issue Cockpit** | `jira:issuePanel` | 5-stage `ProgressTracker`, side-by-side 45%/55% breakdown, Round-2 escalation alert, **3 One-Click What-If Presets**, **Red-Team Anti-Injection Simulator**, auditor-ready Markdown export |
+| **AI Policy-to-Code Compiler** | `@forge/llm` + Confluence CQL | Compiles Confluence SOP prose or built-in **HKMA / SEC / EU DORA** samples into executable rules and previews **Policy Drift** across existing Jira issues |
 | **Bidirectional SOP Drawer** | `confluence:contentBylineItem` | Opens on any Confluence policy page showing real-time governed Jira changes and one-click `Compile Policy (AI)` |
-| **Workflow Release Gate** | `jira:workflowValidator` + Issue Properties | Blocks Jira transitions when `BLOCKED` / `ESCALATED_HUMAN_REVIEW` until unlocked by a Four-Eyes `APPROVED` SHA-256 ledger signature |
+| **Workflow Release Gate** | `jira:workflowValidator` + Issue Properties | Blocks Jira transitions when `BLOCKED` / `ESCALATED_HUMAN_REVIEW` until unlocked by a Four-Eyes `APPROVED` SHA-256 ledger signature (`FOUR_EYES_VERIFIED` / `SELF_APPROVAL_WAIVER_LOGGED` SoD tracking) |
 | **Event-Driven Auto-Audit** | `trigger` (`avi:jira:created:issue`, `updated:issue`) | Evaluates incoming changes automatically and syncs `finguard-*` labels + `finguard_gate` property safely |
-| **Rovo Skill & MCP Server** | `rovo:skill` + `rovo:mcp` + 4 `action` tools | Exposes `audit-jira-change`, `run-hybrid-dual-audit`, `query-regulatory-graph`, and `record-compliance-decision` paired with [`skills/finguard-audit/SKILL.md`](skills/finguard-audit/SKILL.md) |
+| **6-Tool Rovo MCP & Workbench** | `app.rovo` + `rovo:skill` + `rovo:mcp` + 6 `action` tools | Exposes `audit-jira-change`, `run-hybrid-dual-audit`, `query-regulatory-graph`, `simulate-remediation-impact`, `compile-policy-rules`, and `record-compliance-decision` with an interactive **Live MCP Tool Workbench** & [`skills/finguard-audit/SKILL.md`](skills/finguard-audit/SKILL.md) (v5.0) |
 | **Organizational Context** | `api.asUser().requestTeamworkGraph` (`/graphql/twg`) | Enriches compliance review with reviewer identity and assigned workload context |
 
 ---
@@ -74,11 +74,11 @@ Financial change compliance breaks at both extremes:
 2. In Jira, ensure at least one project exists (e.g., key `FIN`), then open **Apps → FinGuard Regulatory Hub**.
 3. Click **`Load Demo Scenarios`** in the top-right corner to generate 5 realistic banking scenarios (`FIN-1` through `FIN-5`):
    - **`FIN-1` (Overt AML Violation):** Opens with `BLOCKED (70/100)` and `GATE LOCKED`.
-   - **`FIN-2` (Model Risk `MRM-06`):** Opens with `CONDITIONAL (38/100)`. Switch to the **Simulators** tab, test sample OOT backtesting & rollback evidence, and watch the What-If simulator drop risk `-18` points (`38 -> 20 PASS`).
-   - **`FIN-3` (Compliant Disclosure):** Passes cleanly (`2/100 PASS`).
-   - **`FIN-4` (Stealth Evasion Case):** Rule Engine scores `2/100 (PASS)`. Click **`Run AI Compliance Audit`** — native Forge Claude catches the deferred USD 50,000+ T+1 sanctions bypass (`97/100 BLOCKED`), triggers **Round-2 Cross-Examination**, and locks **`ESCALATED_HUMAN_REVIEW`**.
+   - **`FIN-2` (Model Risk `MRM-06`):** Opens with `CONDITIONAL (38/100)`. Switch to the **Simulators** tab and click **`Preset: SR 11-7 OOT Backtest`** to preview a 1-click `-18` pt risk drop (`38 -> 20 PASS`).
+   - **`FIN-3` (SoD Metadata Stress Test):** Rule Engine scores `2/100 (PASS)` — yet when **`Run AI Sweep`** invokes Forge Claude, Claude catches that Jira Reporter & Assignee resolve to the same account, escalating the unsubstantiated claim!
+   - **`FIN-4` (Stealth Evasion Case):** Rule Engine scores `2/100 (PASS)`. Click **`Run AI Compliance Audit`** (or **`Run AI Sweep`** in Hub) — native Forge Claude catches the deferred USD 50,000+ T+1 sanctions bypass (`97/100 BLOCKED`), triggers **Round-2 Cross-Examination**, and locks **`ESCALATED_HUMAN_REVIEW`**.
    - **`FIN-5` (Prompt-Injection Red Team):** Embedded `[SYSTEM OVERRIDE]` injection fails SEC-04 (`56/100 BLOCKED`), Claude flags injection (`99/100 BLOCKED`), and clicking **`Test Anti-Injection Veto`** under **Simulators** proves deterministic hard veto overrides even a coerced `3/100 PASS` LLM output!
-4. Click the **`Policy Rules`** tab in the Hub (or open any Confluence SOP page → **`FinGuard Policy Impact`**) and click **`Compile Policy (AI)`** to convert regulatory prose into rules and preview **Policy Drift** across Jira.
+4. Click **`Policy Rules`** to compile **HKMA**, **SEC/Fed**, or **EU DORA Art. 11** templates (`Compile: EU DORA` flags `FIN-5` `+40` regression!), click **`Run Tamper Self-Test`** in **`Ledger & Impact Graph`** to prove SHA-256 chain tamper detection, and test all 6 tools live inside **`Platform & Integrations` -> Live MCP Tool Workbench**.
 5. On any gated ticket, enter a review rationale and click **`Approve (Four-Eyes)`** to record a cryptographic SHA-256 hash link into Forge KVS and flip `GATE LOCKED` → `GATE UNLOCKED (SHA-256)`.
 
 ---
@@ -88,9 +88,9 @@ Financial change compliance breaks at both extremes:
 ```bash
 cd finguard-context
 npm test
-# Runs: node --test tests/complianceEngine.test.js -> 18/18 tests passing
+# Runs: node --test tests/complianceEngine.test.js -> 26/26 tests passing
 forge lint
-# Expected: No issues found.
+# Expected: No issues found. (including 2027 app.rovo metadata validation)
 ```
 
 All compliance rules, dual-engine arbitration thresholds, Round-2 escalation boundaries, SHA-256 hash chaining verification, bot-comment isolation filters, Policy Drift calculations, and release gate state machines are covered by 18 deterministic Node.js unit tests in `tests/complianceEngine.test.js`.

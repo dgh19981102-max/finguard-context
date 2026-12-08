@@ -23,6 +23,16 @@ export const BUILTIN_DEMO_SOPS = [
     fullText:
       '1. Scope: Governs clearing batch engines, credit/fraud risk scoring models, and statutory regulatory reporting pipelines. 2. Mandatory Controls: Any scoring weight update or model mutation requires out-of-time (OOT) backtesting, champion-challenger shadow validation, and drift alerting under Fed SR 11-7 MRM-06. Financial audit logs and PII/KYC payloads must use KMS AES-256 encryption and WORM immutable retention per SEC Rule 17a-4 and PCI-DSS v4.0. Exporting unmasked PII or disabling audit logs is a CRITICAL breach.',
   },
+  {
+    id: 'builtin-eu-dora',
+    title: 'EU DORA Art. 11 & EBA ICT Change Resilience Policy (Built-in Sample)',
+    spaceKey: 'BUILTIN',
+    sourceType: 'built-in-template',
+    excerpt:
+      '1. Scope: Critical financial ICT changes, partner data feeds, automated rollback & third-party concentration risk. 2. Mandatory Controls: ICT change impact test, automated kill-switch circuit breaker, encrypted transfer & immutable audit trail.',
+    fullText:
+      '1. Scope: Applies under EU Digital Operational Resilience Act (DORA Art. 11) and EBA ICT guidelines to critical financial services software changes, partner API data pipelines, and cross-border infrastructure. 2. Mandatory Controls: Every production ICT change must attach a documented rollback runbook, automated circuit breaker kill-switch, and RTO/RPO resilience verification. Unencrypted PII/KYC partner exports or disabling audit telemetry constitute a critical ICT security incident requiring immediate human escalation and Four-Eyes MLRO/CISO sign-off.',
+  },
 ];
 
 function stripHtmlTags(html = '') {
@@ -149,7 +159,7 @@ export async function postJiraAuditComment(issueKey, report, decisionNote = '') 
         },
         {
           type: 'paragraph',
-          content: [{ type: 'text', text: `Audited at ${report.auditedAt} via FinGuard Context v3.0.` }],
+          content: [{ type: 'text', text: `Audited at ${report.auditedAt} via FinGuard Context (Runs on Atlassian).` }],
         },
       ],
     },

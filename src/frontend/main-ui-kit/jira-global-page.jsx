@@ -6,6 +6,7 @@ import ForgeReconciler, {
   Button,
   ButtonGroup,
   Code,
+  CodeBlock,
   DonutChart,
   DynamicTable,
   EmptyState,
@@ -42,6 +43,45 @@ const POLICY_OPTIONS = [
   { id: 'standard', label: 'Standard Banking' },
   { id: 'strict', label: 'Strict HKMA-MAS' },
   { id: 'advisory', label: 'Advisory / Sandbox' },
+];
+
+const MCP_TOOLS_CATALOG = [
+  {
+    key: 'audit-jira-change',
+    title: 'audit-jira-change',
+    summary: 'Fast deterministic 6-domain checks + Confluence SOP traceability.',
+    defaultIssueKey: 'FIN-1',
+  },
+  {
+    key: 'run-hybrid-dual-audit',
+    title: 'run-hybrid-dual-audit',
+    summary: '45% Rule + 55% Claude arbitration, Round-2 Cross-Exam & Gate sync.',
+    defaultIssueKey: 'FIN-4',
+  },
+  {
+    key: 'query-regulatory-graph',
+    title: 'query-regulatory-graph',
+    summary: 'Atlassian Teamwork Graph (/graphql/twg) reviewer workload & blast radius.',
+    defaultIssueKey: 'FIN-4',
+  },
+  {
+    key: 'simulate-remediation-impact',
+    title: 'simulate-remediation-impact',
+    summary: 'Shift-left score simulation before editing a Jira ticket or PR.',
+    defaultIssueKey: 'FIN-2',
+  },
+  {
+    key: 'compile-policy-rules',
+    title: 'compile-policy-rules',
+    summary: 'Compile Confluence SOP or EU DORA / HKMA template & compute Policy Drift.',
+    defaultIssueKey: 'FIN-1',
+  },
+  {
+    key: 'record-compliance-decision',
+    title: 'record-compliance-decision',
+    summary: 'Verify/append SHA-256 hash-chained decision (dry-run safe in Workbench).',
+    defaultIssueKey: 'FIN-1',
+  },
 ];
 
 const heroCardStyle = xcss({
@@ -161,6 +201,20 @@ const GlobalHubApp = () => {
   const [compilingPolicy, setCompilingPolicy] = useState(false);
   const [compiledOutput, setCompiledOutput] = useState(null);
   const [activatingRules, setActivatingRules] = useState(false);
+  const [sweepingAi, setSweepingAi] = useState(false);
+  const [tamperTesting, setTamperTesting] = useState(false);
+  const [tamperReport, setTamperReport] = useState(null);
+  const [exportingBoard, setExportingBoard] = useState(false);
+  const [boardReport, setBoardReport] = useState(null);
+
+  const [mcpTool, setMcpTool] = useState('simulate-remediation-impact');
+  const [mcpIssueKey, setMcpIssueKey] = useState('FIN-2');
+  const [mcpDraftEvidence, setMcpDraftEvidence] = useState(
+    'OOT backtest verified with champion-challenger shadow validation and model drift alert thresholds per Fed SR 11-7'
+  );
+  const [mcpSourceId, setMcpSourceId] = useState('builtin-eu-dora');
+  const [mcpBusy, setMcpBusy] = useState(false);
+  const [mcpResult, setMcpResult] = useState(null);
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -278,7 +332,7 @@ const GlobalHubApp = () => {
         await loadDashboard();
         setSeedBanner({
           type: 'success',
-          title: `Activated ${res.activatedCount} Compiled Rule(s)`,
+          title: `Activated ${res.activatedCount} Rule(s)`,
           text: 'Live portfolio risk verdicts and Jira triggers now enforce the AI-compiled regulatory controls.',
         });
       }
@@ -286,6 +340,79 @@ const GlobalHubApp = () => {
       setSeedBanner({ type: 'error', title: 'Activation Error', text: String(err?.message || err) });
     } finally {
       setActivatingRules(false);
+    }
+  };
+
+  const handleRunAiSweep = async () => {
+    setSweepingAi(true);
+    setSeedBanner(null);
+    try {
+      const res = await invoke('runPortfolioAiSweep', {});
+      await loadDashboard();
+      if (res?.ok) {
+        const scanned = res.auditedKeys?.length ? res.auditedKeys.join(', ') : 'None (all cached)';
+        const escalatedMsg = res.newlyEscalated?.length
+          ? ` Newly escalated to Human Review: ${res.newlyEscalated.join(', ')}.`
+          : '';
+        setSeedBanner({
+          type: res.newlyEscalated?.length ? 'error' : 'success',
+          title: `Portfolio AI Sweep Complete (${res.durationMs || 0} ms)`,
+          text: `Evaluated via 45/55 Neuro-Symbolic Claude: ${scanned}.${escalatedMsg}${res.remainingUncached ? ` (${res.remainingUncached} more queued — click again to continue sweep.)` : ''}`,
+        });
+      } else {
+        setSeedBanner({ type: 'warning', title: 'AI Sweep Notice', text: res?.error || res?.message || 'Unable to run sweep.' });
+      }
+    } catch (err) {
+      setSeedBanner({ type: 'error', title: 'AI Sweep Error', text: String(err?.message || err) });
+    } finally {
+      setSweepingAi(false);
+    }
+  };
+
+  const handleTamperSelfTest = async () => {
+    setTamperTesting(true);
+    try {
+      const res = await invoke('runTamperSelfTest', {});
+      setTamperReport(res);
+    } catch (err) {
+      setTamperReport({ ok: false, error: String(err?.message || err) });
+    } finally {
+      setTamperTesting(false);
+    }
+  };
+
+  const handleExportBoardReport = async () => {
+    setExportingBoard(true);
+    try {
+      const res = await invoke('exportBoardReport', {});
+      setBoardReport(res);
+    } catch (err) {
+      setBoardReport({ ok: false, error: String(err?.message || err) });
+    } finally {
+      setExportingBoard(false);
+    }
+  };
+
+  const handleSelectMcpTool = (tool) => {
+    setMcpTool(tool.key);
+    if (tool.defaultIssueKey) setMcpIssueKey(tool.defaultIssueKey);
+    setMcpResult(null);
+  };
+
+  const handleInvokeMcpDemo = async () => {
+    setMcpBusy(true);
+    try {
+      const res = await invoke('invokeMcpToolDemo', {
+        toolKey: mcpTool,
+        issueKey: mcpIssueKey,
+        draftEvidence: mcpDraftEvidence,
+        sourceId: mcpSourceId,
+      });
+      setMcpResult(res);
+    } catch (err) {
+      setMcpResult({ ok: false, error: String(err?.message || err) });
+    } finally {
+      setMcpBusy(false);
     }
   };
 
@@ -320,40 +447,57 @@ const GlobalHubApp = () => {
       { key: 'key', content: 'Change ID' },
       { key: 'summary', content: 'Financial Change Summary' },
       { key: 'status', content: 'Compliance Verdict' },
+      { key: 'gate', content: 'Release Gate' },
       { key: 'scores', content: 'Risk Score & Signals' },
       { key: 'finding', content: 'Primary Risk Signal' },
     ],
   };
 
-  const portfolioRows = filteredIssues.map((item, idx) => ({
-    key: `iss-${item.issueKey || idx}`,
-    cells: [
-      {
-        key: 'key',
-        content: siteBaseUrl ? (
-          <Link href={`${siteBaseUrl}/browse/${item.issueKey}`}>
+  const portfolioRows = filteredIssues.map((item, idx) => {
+    const gateShort =
+      item.gateStatus === 'LOCKED_WORKFLOW_GATE'
+        ? 'LOCKED'
+        : item.gateStatus === 'UNLOCKED_BY_FOUR_EYES'
+        ? 'UNLOCKED'
+        : 'OPEN';
+    return {
+      key: `iss-${item.issueKey || idx}`,
+      cells: [
+        {
+          key: 'key',
+          content: siteBaseUrl ? (
+            <Link href={`${siteBaseUrl}/browse/${item.issueKey}`}>
+              <Code>{item.issueKey}</Code>
+            </Link>
+          ) : (
             <Code>{item.issueKey}</Code>
-          </Link>
-        ) : (
-          <Code>{item.issueKey}</Code>
-        ),
-      },
-      { key: 'summary', content: <Text>{item.summary}</Text> },
-      { key: 'status', content: <Lozenge appearance={statusAppearance(item.complianceStatus)}>{item.complianceStatus}</Lozenge> },
-      {
-        key: 'scores',
-        content: (
-          <Inline space="space.075" alignBlock="center">
-            <Badge appearance={item.riskScore >= 60 ? 'removed' : item.riskScore >= 25 ? 'primary' : 'added'}>
-              {item.riskScore}/100
-            </Badge>
-            <Text>Rule {item.ruleScore} · AI {item.llmScore ?? 'pending'}</Text>
-          </Inline>
-        ),
-      },
-      { key: 'finding', content: <Text>{item.topFinding}</Text> },
-    ],
-  }));
+          ),
+        },
+        { key: 'summary', content: <Text>{item.summary}</Text> },
+        { key: 'status', content: <Lozenge appearance={statusAppearance(item.complianceStatus)}>{item.complianceStatus}</Lozenge> },
+        {
+          key: 'gate',
+          content: (
+            <Lozenge appearance={gateShort === 'LOCKED' ? 'removed' : 'success'}>
+              {gateShort}
+            </Lozenge>
+          ),
+        },
+        {
+          key: 'scores',
+          content: (
+            <Inline space="space.075" alignBlock="center">
+              <Badge appearance={item.riskScore >= 60 ? 'removed' : item.riskScore >= 25 ? 'primary' : 'added'}>
+                {item.riskScore}/100
+              </Badge>
+              <Text>Rule {item.ruleScore} · AI {item.llmScore ?? 'pending'}</Text>
+            </Inline>
+          ),
+        },
+        { key: 'finding', content: <Text>{item.topFinding}</Text> },
+      ],
+    };
+  });
 
   const ledgerHead = {
     cells: [
@@ -361,7 +505,7 @@ const GlobalHubApp = () => {
       { key: 'issue', content: 'Issue' },
       { key: 'decision', content: 'Four-Eyes Decision' },
       { key: 'hash', content: 'SHA-256 Chain Link' },
-      { key: 'actor', content: 'Approver & Source' },
+      { key: 'actor', content: 'Approver & SoD Posture' },
       { key: 'rationale', content: 'Governance Rationale' },
     ],
   };
@@ -373,7 +517,7 @@ const GlobalHubApp = () => {
       { key: 'issue', content: <Code>{entry.issueKey}</Code> },
       { key: 'decision', content: <Lozenge appearance={statusAppearance(entry.decision)}>{entry.decision}</Lozenge> },
       { key: 'hash', content: <Code>{entry.entryHash ? `${entry.entryHash} <- ${(entry.prevHash || 'GENESIS').slice(0, 8)}` : 'legacy'}</Code> },
-      { key: 'actor', content: <Text>{entry.actor} ({entry.source})</Text> },
+      { key: 'actor', content: <Text>{entry.actor} · {entry.sodStatus || entry.source}</Text> },
       { key: 'rationale', content: <Text>{entry.rationale}</Text> },
     ],
   }));
@@ -397,10 +541,13 @@ const GlobalHubApp = () => {
               </Stack>
 
               <ButtonGroup>
-                <Button appearance="default" isDisabled={loading || seeding} onClick={loadDashboard}>
+                <Button appearance="default" isDisabled={loading || seeding || sweepingAi} onClick={loadDashboard}>
                   Refresh
                 </Button>
-                <Button appearance="primary" isDisabled={seeding} onClick={handleSeedDemo}>
+                <Button appearance="primary" isDisabled={loading || seeding || sweepingAi} onClick={handleRunAiSweep}>
+                  {sweepingAi ? 'Running AI Sweep...' : `Run AI Sweep${data?.uncachedAiCount ? ` (${data.uncachedAiCount})` : ''}`}
+                </Button>
+                <Button appearance="default" isDisabled={seeding || sweepingAi} onClick={handleSeedDemo}>
                   {seeding ? 'Loading...' : 'Load Demo Scenarios'}
                 </Button>
               </ButtonGroup>
@@ -517,8 +664,8 @@ const GlobalHubApp = () => {
                 labelAccessor="type"
                 valueAccessor="value"
                 showMarkLabels={true}
-                width={350}
-                height={275}
+                width={420}
+                height={305}
               />
             </Box>
 
@@ -530,8 +677,8 @@ const GlobalHubApp = () => {
                 xAccessor="domain"
                 yAccessor="count"
                 colorAccessor="status"
-                width={470}
-                height={275}
+                width={490}
+                height={305}
               />
             </Box>
           </Inline>
@@ -556,26 +703,45 @@ const GlobalHubApp = () => {
 
                 <Box xcss={raisedCardStyle}>
                   <Stack space="space.150">
-                    <Inline spread="space-between" alignBlock="center">
-                      <Text><Strong>Filter by Verdict:</Strong></Text>
-                      <ButtonGroup>
-                        <Button appearance={statusFilter === 'ALL' ? 'primary' : 'default'} onClick={() => setStatusFilter('ALL')}>
-                          ALL ({stats.scanned})
-                        </Button>
-                        <Button appearance={statusFilter === 'BLOCKED' ? 'primary' : 'default'} onClick={() => setStatusFilter('BLOCKED')}>
-                          BLOCKED ({stats.blocked})
-                        </Button>
-                        <Button appearance={statusFilter === 'ESCALATED_HUMAN_REVIEW' ? 'primary' : 'default'} onClick={() => setStatusFilter('ESCALATED_HUMAN_REVIEW')}>
-                          ESCALATED ({stats.escalated})
-                        </Button>
-                        <Button appearance={statusFilter === 'CONDITIONAL' ? 'primary' : 'default'} onClick={() => setStatusFilter('CONDITIONAL')}>
-                          CONDITIONAL ({stats.conditional})
-                        </Button>
-                        <Button appearance={statusFilter === 'PASS' ? 'primary' : 'default'} onClick={() => setStatusFilter('PASS')}>
-                          PASS ({stats.pass})
-                        </Button>
-                      </ButtonGroup>
+                    <Inline spread="space-between" alignBlock="center" shouldWrap>
+                      <Inline space="space.100" alignBlock="center" shouldWrap>
+                        <Text><Strong>Filter by Verdict:</Strong></Text>
+                        <ButtonGroup>
+                          <Button appearance={statusFilter === 'ALL' ? 'primary' : 'default'} onClick={() => setStatusFilter('ALL')}>
+                            ALL ({stats.scanned})
+                          </Button>
+                          <Button appearance={statusFilter === 'BLOCKED' ? 'primary' : 'default'} onClick={() => setStatusFilter('BLOCKED')}>
+                            BLOCKED ({stats.blocked})
+                          </Button>
+                          <Button appearance={statusFilter === 'ESCALATED_HUMAN_REVIEW' ? 'primary' : 'default'} onClick={() => setStatusFilter('ESCALATED_HUMAN_REVIEW')}>
+                            ESCALATED ({stats.escalated})
+                          </Button>
+                          <Button appearance={statusFilter === 'CONDITIONAL' ? 'primary' : 'default'} onClick={() => setStatusFilter('CONDITIONAL')}>
+                            CONDITIONAL ({stats.conditional})
+                          </Button>
+                          <Button appearance={statusFilter === 'PASS' ? 'primary' : 'default'} onClick={() => setStatusFilter('PASS')}>
+                            PASS ({stats.pass})
+                          </Button>
+                        </ButtonGroup>
+                      </Inline>
+                      <Button appearance="default" isDisabled={exportingBoard} onClick={handleExportBoardReport}>
+                        {exportingBoard ? 'Generating...' : 'CRO Board Report'}
+                      </Button>
                     </Inline>
+
+                    {boardReport && boardReport.ok && (
+                      <Stack space="space.100">
+                        <SectionMessage appearance="info" title={`CRO & Regulatory Board Export (${boardReport.generatedAt})`}>
+                          <Text>Audit-ready Markdown governance report across all scanned Jira issues, 6 control domains, and SHA-256 ledger integrity.</Text>
+                        </SectionMessage>
+                        <CodeBlock
+                          text={boardReport.markdown}
+                          language="markdown"
+                          shouldWrapLongLines={true}
+                          showLineNumbers={false}
+                        />
+                      </Stack>
+                    )}
 
                     {filteredIssues.length === 0 ? (
                       <EmptyState
@@ -623,18 +789,45 @@ const GlobalHubApp = () => {
 
                 <Box xcss={raisedCardStyle}>
                   <Stack space="space.150">
-                    <Inline spread="space-between" alignBlock="center">
+                    <Inline spread="space-between" alignBlock="center" shouldWrap>
                       <Inline space="space.100" alignBlock="center">
                         <Icon glyph="lock-locked" color="color.icon.brand" label="Ledger" size="small" />
                         <Heading as="h3">Tamper-Evident Governance Decision Ledger</Heading>
                       </Inline>
-                      <Inline space="space.100" alignBlock="center">
+                      <Inline space="space.100" alignBlock="center" shouldWrap>
                         <Lozenge appearance={integrity.verified ? 'success' : 'removed'}>
                           Chain Integrity: {integrity.verified ? 'VERIFIED' : 'TAMPERED'}
                         </Lozenge>
                         <Code>{integrity.latestHash}</Code>
+                        <Button appearance="default" isDisabled={tamperTesting} onClick={handleTamperSelfTest}>
+                          {tamperTesting ? 'Testing...' : 'Run Tamper Self-Test'}
+                        </Button>
                       </Inline>
                     </Inline>
+
+                    {tamperReport && tamperReport.ok && (
+                      <SectionMessage
+                        appearance={!tamperReport.tamperedVerified && tamperReport.originalVerified ? 'warning' : 'error'}
+                        title={
+                          !tamperReport.tamperedVerified
+                            ? `TAMPER DETECTED: SHA-256 Chain Proof (${tamperReport.targetIssueKey})`
+                            : 'Self-Test Notice'
+                        }
+                      >
+                        <Stack space="space.050">
+                          <Text>
+                            <Strong>Baseline Chain:</Strong> {tamperReport.originalVerified ? 'VERIFIED' : 'FAILED'} ({tamperReport.totalRecords} record(s)) →{' '}
+                            <Strong>After 1-Field Mutation ({tamperReport.originalScore} → {tamperReport.tamperedScore}):</Strong>{' '}
+                            {tamperReport.tamperedVerified ? 'VERIFIED' : 'TAMPERED (Broken Hash Link Caught!)'}
+                          </Text>
+                          <Text>
+                            <Strong>Stored Hash:</Strong> <Code>{tamperReport.storedHash}</Code> vs{' '}
+                            <Strong>Recomputed Hash:</Strong> <Code>{tamperReport.recomputedHash}</Code>
+                            {tamperReport.usedSyntheticSample ? ' (non-destructive 2-block sandbox sample)' : ' (in-memory clone of live KVS chain)'}
+                          </Text>
+                        </Stack>
+                      </SectionMessage>
+                    )}
 
                     {ledger.length === 0 ? (
                       <Text>No decisions recorded yet. Open any Jira issue and click Approve (Four-Eyes) or Flag Remediation to mint the genesis SHA-256 record.</Text>
@@ -662,11 +855,11 @@ const GlobalHubApp = () => {
                     </Text>
 
                     <Text><Strong>Active Confluence Regulatory SOPs ({liveSops.length}):</Strong></Text>
-                    {liveSops.length > 0 ? (
+                    {liveSops.length > 0 && (
                       <Stack space="space.100">
                         {liveSops.slice(0, 4).map((pol) => (
                           <Box key={`sop-${pol.id}`} xcss={subtleItemCardStyle}>
-                            <Inline spread="space-between" alignBlock="center">
+                            <Inline spread="space-between" alignBlock="center" shouldWrap>
                               <Stack space="space.025">
                                 <Text><Strong>{pol.title}</Strong> <Code>{pol.spaceKey}</Code></Text>
                                 <Text>{pol.excerpt?.slice(0, 145)}...</Text>
@@ -682,25 +875,25 @@ const GlobalHubApp = () => {
                           </Box>
                         ))}
                       </Stack>
-                    ) : (
-                      <SectionMessage appearance="info" title="Built-in Judge Sample Templates Ready (Zero Config)">
-                        <Stack space="space.100">
-                          <Text>No custom Confluence SOP pages exist on this site yet. Compile directly from our built-in HKMA / SEC regulatory SOP templates:</Text>
-                          <ButtonGroup>
-                            {builtinTemplates.map((tpl) => (
-                              <Button
-                                key={tpl.id}
-                                appearance="primary"
-                                isDisabled={compilingPolicy}
-                                onClick={() => handleCompileSop('', tpl.id)}
-                              >
-                                {compilingPolicy ? 'Compiling...' : `Compile Sample: ${tpl.title.slice(0, 38)}...`}
-                              </Button>
-                            ))}
-                          </ButtonGroup>
-                        </Stack>
-                      </SectionMessage>
                     )}
+
+                    <SectionMessage appearance="info" title="Global Regulatory Sample Templates (HKMA · SEC/Fed · EU DORA)">
+                      <Stack space="space.100">
+                        <Text>Compile directly from built-in cross-jurisdictional regulatory SOP templates (zero Confluence setup required):</Text>
+                        <ButtonGroup>
+                          {builtinTemplates.map((tpl) => (
+                            <Button
+                              key={tpl.id}
+                              appearance="default"
+                              isDisabled={compilingPolicy}
+                              onClick={() => handleCompileSop('', tpl.id)}
+                            >
+                              {compilingPolicy ? 'Compiling...' : `Compile: ${tpl.title.split('(')[0].trim().slice(0, 34)}`}
+                            </Button>
+                          ))}
+                        </ButtonGroup>
+                      </Stack>
+                    </SectionMessage>
 
                     {compilingPolicy && (
                       <Inline space="space.100" alignBlock="center">
@@ -872,47 +1065,138 @@ const GlobalHubApp = () => {
               <Stack space="space.200">
                 <Box xcss={raisedCardStyle}>
                   <Stack space="space.150">
-                    <Heading as="h3">Neuro-Symbolic Architecture, Forge Claude &amp; Atlassian MCP</Heading>
+                    <Heading as="h3">Neuro-Symbolic Architecture, Forge Claude &amp; Atlassian MCP (6 Tools)</Heading>
                     <Text>
                       FinGuard Context combines a 45% deterministic rule engine with 55% native Forge Claude (@forge/llm), escalating extreme divergence (&lt;=5 vs &gt;=95) to Round-2 Cross-Examination and Human Four-Eyes Sign-off — staying 100% inside Atlassian trust boundaries (Runs on Atlassian).
                     </Text>
                     <TagGroup>
                       <Tag text="Runs on Atlassian" color="green" />
-                      <Tag text="45% Rule + 55% Forge Claude" color="blue" />
-                      <Tag text="Extreme Divergence (<=5 / >=95)" color="red" />
-                      <Tag text="SHA-256 Hash-Chained Ledger" color="purple" />
-                      <Tag text="jira:workflowValidator Release Gate" color="red" />
-                      <Tag text="rovo:skill & rovo:mcp (4 Tools)" color="teal" />
+                      <Tag text="45/55 Neuro-Symbolic" color="blue" />
+                      <Tag text="Round-2 Cross-Exam" color="red" />
+                      <Tag text="SHA-256 Ledger" color="purple" />
+                      <Tag text="Workflow Release Gate" color="red" />
+                      <Tag text="rovo:mcp (6 Tools)" color="teal" />
                     </TagGroup>
                   </Stack>
                 </Box>
 
+                {/* Live Interactive MCP Tool Workbench */}
+                <Box xcss={aiCompilerCardStyle}>
+                  <Stack space="space.150">
+                    <Inline spread="space-between" alignBlock="center" shouldWrap>
+                      <Inline space="space.075" alignBlock="center">
+                        <Icon glyph="terminal" color="color.icon.discovery" label="MCP Workbench" size="medium" />
+                        <Heading as="h3">Live MCP Tool Workbench (Execute rovo:mcp Actions Live)</Heading>
+                      </Inline>
+                      {mcpResult && (
+                        <Lozenge appearance={mcpResult.ok ? 'success' : 'removed'}>
+                          {mcpResult.ok ? `EXECUTED IN ${mcpResult.durationMs} ms` : 'ERROR'}
+                        </Lozenge>
+                      )}
+                    </Inline>
+                    <Text>
+                      Select any of the 6 <Code>rovo:mcp</Code> tools declared in <Code>manifest.yml</Code> and invoke it live inside Atlassian Forge trust boundaries:
+                    </Text>
+
+                    <Inline space="space.075" rowSpace="space.075" shouldWrap>
+                      {MCP_TOOLS_CATALOG.map((tool) => (
+                        <Button
+                          key={`sel-${tool.key}`}
+                          appearance={mcpTool === tool.key ? 'primary' : 'default'}
+                          isDisabled={mcpBusy}
+                          onClick={() => handleSelectMcpTool(tool)}
+                        >
+                          {tool.title}
+                        </Button>
+                      ))}
+                    </Inline>
+
+                    <Inline space="space.150" rowSpace="space.100" shouldWrap grow="fill">
+                      <Box xcss={formCellStyle}>
+                        <Stack space="space.050">
+                          <Label labelFor="mcp-issue-inp">Target Jira Issue Key</Label>
+                          <Textfield
+                            id="mcp-issue-inp"
+                            name="mcpIssueKey"
+                            value={mcpIssueKey}
+                            onChange={(e) => setMcpIssueKey(e?.target?.value ?? '')}
+                          />
+                        </Stack>
+                      </Box>
+
+                      {mcpTool === 'simulate-remediation-impact' && (
+                        <Box xcss={formCellStyle}>
+                          <Stack space="space.050">
+                            <Label labelFor="mcp-ev-inp">Proposed Shift-Left Evidence</Label>
+                            <Textfield
+                              id="mcp-ev-inp"
+                              name="mcpDraftEvidence"
+                              value={mcpDraftEvidence}
+                              onChange={(e) => setMcpDraftEvidence(e?.target?.value ?? '')}
+                            />
+                          </Stack>
+                        </Box>
+                      )}
+
+                      {mcpTool === 'compile-policy-rules' && (
+                        <Box xcss={formCellStyle}>
+                          <Stack space="space.050">
+                            <Label labelFor="mcp-src-inp">SOP Page or Template ID</Label>
+                            <Textfield
+                              id="mcp-src-inp"
+                              name="mcpSourceId"
+                              value={mcpSourceId}
+                              onChange={(e) => setMcpSourceId(e?.target?.value ?? '')}
+                            />
+                          </Stack>
+                        </Box>
+                      )}
+                    </Inline>
+
+                    <Inline space="space.100" alignBlock="center" shouldWrap>
+                      <Button appearance="primary" isDisabled={mcpBusy} onClick={handleInvokeMcpDemo}>
+                        {mcpBusy ? `Invoking ${mcpTool}...` : `Invoke Live MCP Tool: ${mcpTool}`}
+                      </Button>
+                      {mcpTool === 'record-compliance-decision' && (
+                        <Text>Runs safely in <Code>dryRun: true</Code> mode to prove SHA-256 link generation without mutating ticket state.</Text>
+                      )}
+                    </Inline>
+
+                    {mcpResult && (
+                      <Stack space="space.100">
+                        <Text>
+                          <Strong>Live MCP Response Payload (<Code>{mcpResult.toolKey || mcpTool}</Code>):</Strong>
+                        </Text>
+                        <CodeBlock
+                          text={JSON.stringify(mcpResult.output || mcpResult, null, 2)}
+                          language="json"
+                          shouldWrapLongLines={true}
+                          showLineNumbers={false}
+                        />
+                      </Stack>
+                    )}
+                  </Stack>
+                </Box>
+
                 <Inline space="space.150" rowSpace="space.150" shouldWrap grow="fill">
-                  <Box xcss={mcpCardStyle}>
-                    <Stack space="space.075">
-                      <Text><Strong>MCP Tool 1: <Code>audit-jira-change</Code></Strong></Text>
-                      <Text>Fast deterministic 6-domain financial compliance checks + Confluence SOP traceability.</Text>
-                    </Stack>
-                  </Box>
-                  <Box xcss={mcpCardStyle}>
-                    <Stack space="space.075">
-                      <Text><Strong>MCP Tool 2: <Code>run-hybrid-dual-audit</Code></Strong></Text>
-                      <Text>Runs parallel 45% Rule + 55% Claude arbitration, Round-2 Cross-Exam, Anti-Injection Veto &amp; Workflow Gate sync.</Text>
-                    </Stack>
-                  </Box>
-                  <Box xcss={mcpCardStyle}>
-                    <Stack space="space.075">
-                      <Text><Strong>MCP Tool 3: <Code>query-regulatory-graph</Code></Strong></Text>
-                      <Text>Queries Atlassian Teamwork Graph (/graphql/twg) for organizational blast radius &amp; reviewer context.</Text>
-                    </Stack>
-                  </Box>
-                  <Box xcss={mcpCardStyle}>
-                    <Stack space="space.075">
-                      <Text><Strong>MCP Tool 4: <Code>record-compliance-decision</Code></Strong></Text>
-                      <Text>Appends SHA-256 hash-chained decision to Forge KVS ledger, unlocks Release Gate &amp; stamps Jira comment.</Text>
-                    </Stack>
-                  </Box>
+                  {MCP_TOOLS_CATALOG.map((tool, idx) => (
+                    <Box key={`card-${tool.key}`} xcss={mcpCardStyle}>
+                      <Stack space="space.075">
+                        <Text><Strong>MCP Tool {idx + 1}: <Code>{tool.title}</Code></Strong></Text>
+                        <Text>{tool.summary}</Text>
+                      </Stack>
+                    </Box>
+                  ))}
                 </Inline>
+
+                <Box xcss={raisedCardStyle}>
+                  <Stack space="space.100">
+                    <Heading as="h4">Third-Party Agent Skill Integration (Claude Code · Cursor · Rovo)</Heading>
+                    <Text>
+                      Connect any MCP-compatible coding agent via Atlassian&apos;s <Code>rovo:mcp</Code> endpoint (<Code>FinGuard Compliance MCP</Code>) and our open-source <Code>skills/finguard-audit/SKILL.md</Code> to pre-screen financial changes before opening pull requests or transitioning Jira tickets.
+                    </Text>
+                  </Stack>
+                </Box>
               </Stack>
             </Box>
           </TabPanel>

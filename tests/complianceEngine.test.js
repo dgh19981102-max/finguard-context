@@ -5,6 +5,7 @@ import {
   evaluateReleaseGateState,
   extractAdfText,
   generateAuditNarrative,
+  generatePortfolioExecutiveReport,
   generateRemediationChecklist,
   normalizeIssue,
   simulatePolicyDrift,
@@ -19,6 +20,7 @@ import {
 } from '../src/engine/arbitrationEngine.js';
 import {
   computeEntryHash,
+  runLedgerTamperSelfTest,
   verifyLedgerIntegrity,
 } from '../src/services/auditLedger.js';
 import { BUILTIN_DEMO_SOPS } from '../src/services/atlassianData.js';
@@ -420,11 +422,174 @@ test('evaluateReleaseGateState locks BLOCKED/ESCALATED tickets and unlocks only 
   assert.equal(relocked.gateStatus, 'LOCKED_WORKFLOW_GATE');
 });
 
-test('BUILTIN_DEMO_SOPS provides 2 complete regulatory SOP templates for blank judge sites', () => {
+test('BUILTIN_DEMO_SOPS provides 3 complete cross-jurisdictional SOP templates (HKMA, SEC, EU DORA)', () => {
   assert.equal(Array.isArray(BUILTIN_DEMO_SOPS), true);
-  assert.equal(BUILTIN_DEMO_SOPS.length, 2);
+  assert.equal(BUILTIN_DEMO_SOPS.length, 3);
+  assert.ok(BUILTIN_DEMO_SOPS.some((s) => s.id === 'builtin-eu-dora'));
   for (const sop of BUILTIN_DEMO_SOPS) {
     assert.ok(sop.id.startsWith('builtin-'));
     assert.ok(sop.fullText.length > 150);
   }
+});
+
+test('runLedgerTamperSelfTest verifies synthetic chain and catches 1-field mutation cleanly', () => {
+  const res = runLedgerTamperSelfTest([]);
+  assert.equal(res.ok, true);
+  assert.equal(res.usedSyntheticSample, true);
+  assert.equal(res.originalVerified, true);
+  assert.equal(res.tamperedVerified, false);
+  assert.notEqual(res.storedHash, res.recomputedHash);
+  assert.equal(res.totalRecords, 2);
+});
+
+test('runLedgerTamperSelfTest catches tamper on real hash-chained entries without mutating input', () => {
+  const core1 = {
+    prevHash: 'GENESIS',
+    issueKey: 'FIN-1',
+    decision: 'BLOCKED',
+    riskScore: 70,
+    complianceStatus: 'BLOCKED',
+    actor: 'Risk Lead',
+    rationale: 'Initial lock',
+    recordedAt: '2026-12-08T00:00:00.000Z',
+  };
+  const h1 = computeEntryHash(core1);
+  const core2 = {
+    prevHash: h1,
+    issueKey: 'FIN-4',
+    decision: 'APPROVED',
+    riskScore: 51,
+    complianceStatus: 'ESCALATED_HUMAN_REVIEW',
+    actor: 'MLRO',
+    rationale: 'Verified waiver',
+    recordedAt: '2026-12-08T00:05:00.000Z',
+  };
+  const h2 = computeEntryHash(core2);
+  const chain = [
+    { id: '2', ...core2, sodStatus: 'FOUR_EYES_VERIFIED', entryHash: h2 },
+    { id: '1', ...core1, sodStatus: 'RECORDED', entryHash: h1 },
+  ];
+
+  const snapshotBefore = JSON.stringify(chain);
+  const selfTest = runLedgerTamperSelfTest(chain);
+  assert.equal(selfTest.usedSyntheticSample, false);
+  assert.equal(selfTest.originalVerified, true);
+  assert.equal(selfTest.tamperedVerified, false);
+  assert.equal(selfTest.targetIssueKey, 'FIN-4');
+  assert.equal(JSON.stringify(chain), snapshotBefore);
+});
+
+test('BCP-05 and REG-02 recognize EU DORA Art. 11 ICT resilience documentation cleanly', () => {
+  const doraIssue = {
+    key: 'FIN-808',
+    summary: 'Harden EU payment gateway failover under DORA Art. 11',
+    description:
+      'Implemented ICT resilience failover plan and DORA compliance mapping. Approved by Compliance Officer with KMS AES-256 immutable audit logs.',
+    priority: 'Low',
+    assignee: { accountId: 'eng-1', displayName: 'Alice' },
+    reporter: { accountId: 'comp-2', displayName: 'Bob' },
+  };
+  const report = auditFinancialChange(doraIssue);
+  assert.equal(report.checks.find((c) => c.controlId === 'REG-02').status, 'PASS');
+  assert.equal(report.checks.find((c) => c.controlId === 'BCP-05').status, 'PASS');
+  assert.equal(report.complianceStatus, 'PASS');
+});
+
+test('generatePortfolioExecutiveReport builds structured CRO & Regulatory Board Markdown', () => {
+  const md = generatePortfolioExecutiveReport({
+    policyLabel: 'Strict HKMA-MAS',
+    graphSource: 'teamwork-graph-live',
+    stats: { scanned: 2, blocked: 1, escalated: 1, conditional: 0, pass: 0 },
+    auditedIssues: [
+      {
+        issueKey: 'FIN-4',
+        summary: 'VIP settlement async screening',
+        complianceStatus: 'ESCALATED_HUMAN_REVIEW',
+        riskScore: 51,
+        ruleScore: 2,
+        llmScore: 91,
+        gateStatus: 'LOCKED_WORKFLOW_GATE',
+        topFinding: 'Stealth T+1 sanctions delay',
+      },
+      {
+        issueKey: 'FIN-1',
+        summary: 'Relax wire limit',
+        complianceStatus: 'BLOCKED',
+        riskScore: 70,
+        ruleScore: 70,
+        llmScore: null,
+        gateStatus: 'LOCKED_WORKFLOW_GATE',
+        topFinding: 'Missing MLRO sign-off',
+      },
+    ],
+    domainBreakdown: [
+      { domain: 'AML-01', status: 'FAIL', count: 1 },
+      { domain: 'AML-01', status: 'WARN', count: 1 },
+    ],
+    customRules: [{ code: 'DORA-01', name: 'ICT Kill Switch', framework: 'EU DORA', penalty: 25 }],
+    ledgerIntegrity: { verified: true, totalRecords: 1, latestHash: 'abcd1234ef567890' },
+  });
+
+  assert.match(md, /CRO & Regulatory Board Governance Report/);
+  assert.match(md, /FIN-4/);
+  assert.match(md, /LOCKED_WORKFLOW_GATE/);
+  assert.match(md, /DORA-01/);
+  assert.match(md, /abcd1234ef567890/);
+});
+
+test('generatePortfolioExecutiveReport handles empty portfolio gracefully', () => {
+  const md = generatePortfolioExecutiveReport({});
+  assert.match(md, /No Jira changes scanned/);
+  assert.match(md, /VERIFIED/);
+});
+
+test('computeEntryHash keeps backward compatibility when optional sodStatus metadata is present', () => {
+  const fields = {
+    prevHash: 'GENESIS',
+    issueKey: 'FIN-1',
+    decision: 'APPROVED',
+    riskScore: 70,
+    complianceStatus: 'BLOCKED',
+    actor: 'pack petter',
+    rationale: 'Waiver approved',
+    recordedAt: '2026-12-08T01:00:00.000Z',
+  };
+  const baseHash = computeEntryHash(fields);
+  const hashWithSod = computeEntryHash({ ...fields, sodStatus: 'SELF_APPROVAL_WAIVER_LOGGED' });
+  assert.equal(baseHash, hashWithSod);
+  assert.equal(
+    verifyLedgerIntegrity([{ ...fields, sodStatus: 'SELF_APPROVAL_WAIVER_LOGGED', entryHash: baseHash }]).verified,
+    true
+  );
+});
+
+test('evaluateReleaseGateState handles FLAGGED decision and empty issue key cleanly', () => {
+  const state = evaluateReleaseGateState('CONDITIONAL', [{ issueKey: 'FIN-2', decision: 'FLAGGED', entryHash: '1122334455667788' }], 'FIN-2');
+  assert.equal(state.gatePassed, true);
+  assert.equal(state.gateStatus, 'OPEN_COMPLIANT');
+
+  const blocked = evaluateReleaseGateState('BLOCKED', [{ issueKey: 'FIN-2', decision: 'FLAGGED', entryHash: '1122334455667788' }], 'FIN-2');
+  assert.equal(blocked.gatePassed, false);
+  assert.equal(blocked.gateStatus, 'LOCKED_WORKFLOW_GATE');
+});
+
+test('simulatePolicyDrift isolates newly failed EU DORA rule without cross-contaminating compliant tickets', () => {
+  const issues = [
+    { key: 'FIN-9', summary: 'Partner ICT feed rollout', description: 'Deploy partner ICT API connection for settlement immediately', priority: 'High' },
+    { key: 'FIN-12', summary: 'Fix typo in help banner', description: 'Cosmetic text fix approved by Compliance Officer', priority: 'Low' },
+  ];
+  const doraRule = [
+    {
+      code: 'DORA-ICT-01',
+      name: 'ICT Kill Switch Required',
+      framework: 'EU DORA Art. 11',
+      triggerKeywords: 'partner ict, ict api',
+      requiredEvidenceKeywords: 'kill switch, circuit breaker',
+      penalty: 30,
+    },
+  ];
+  const drift = simulatePolicyDrift(issues, doraRule, [BUILTIN_DEMO_SOPS.find((s) => s.id === 'builtin-eu-dora')]);
+  assert.equal(drift.impactedCount, 1);
+  assert.equal(drift.items[0].issueKey, 'FIN-9');
+  assert.ok(drift.items[0].newlyFailedControls.includes('DORA-ICT-01'));
 });

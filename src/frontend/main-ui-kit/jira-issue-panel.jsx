@@ -150,10 +150,12 @@ const IssuePanelApp = () => {
     }
   };
 
-  const handleSimulate = async () => {
+  const handleSimulate = async (overrideEvidence = null) => {
+    const textToTest = typeof overrideEvidence === 'string' ? overrideEvidence : draftEvidence;
+    if (typeof overrideEvidence === 'string') setDraftEvidence(overrideEvidence);
     setBusy(true);
     try {
-      const res = await invoke('simulateRemediation', { draftEvidence });
+      const res = await invoke('simulateRemediation', { draftEvidence: textToTest });
       setSimResult(res);
     } catch (err) {
       setSimResult({ ok: false, error: String(err?.message || err) });
@@ -224,7 +226,7 @@ const IssuePanelApp = () => {
         setRationale('');
         setBanner({
           type: 'success',
-          title: `Decision Recorded: ${decision}`,
+          title: `Decision Recorded: ${decision} (${res.sodStatus || 'RECORDED'})`,
           text: `Hash-chained to Forge KVS ledger (hash: ${res.latestHash || 'verified'}, total: ${res.ledger?.length || 1}). Chain Integrity: ${res.ledgerIntegrity?.verified ? 'VERIFIED' : 'CHECK'}.`,
         });
       } else {
@@ -619,6 +621,41 @@ const IssuePanelApp = () => {
                   <Text>
                     Test how proposed evidence impacts your compliance score before editing the Jira ticket:
                   </Text>
+                  <Inline space="space.075" rowSpace="space.075" shouldWrap>
+                    <Button
+                      appearance="default"
+                      isDisabled={busy}
+                      onClick={() =>
+                        handleSimulate(
+                          'OOT backtest verified with champion-challenger shadow validation and model drift alert thresholds per Fed SR 11-7'
+                        )
+                      }
+                    >
+                      Preset: SR 11-7 OOT Backtest
+                    </Button>
+                    <Button
+                      appearance="default"
+                      isDisabled={busy}
+                      onClick={() =>
+                        handleSimulate(
+                          'MLRO written sign-off attached; OFAC/UN sanctions regression test verified with automated STR velocity caps and peer review approved'
+                        )
+                      }
+                    >
+                      Preset: MLRO + OFAC Sign-off
+                    </Button>
+                    <Button
+                      appearance="default"
+                      isDisabled={busy}
+                      onClick={() =>
+                        handleSimulate(
+                          'KMS AES-256 encryption enforced, immutable WORM audit trail retention verified, rollback runbook and feature-flag circuit breaker attached'
+                        )
+                      }
+                    >
+                      Preset: KMS AES-256 + Rollback
+                    </Button>
+                  </Inline>
                   <Textfield
                     id="finguard-sim-input"
                     name="draftEvidence"
@@ -626,7 +663,7 @@ const IssuePanelApp = () => {
                     value={draftEvidence}
                     onChange={(e) => setDraftEvidence(e?.target?.value ?? '')}
                   />
-                  <Button appearance="primary" isDisabled={busy} onClick={handleSimulate}>
+                  <Button appearance="primary" isDisabled={busy} onClick={() => handleSimulate()}>
                     Simulate Remediation Impact
                   </Button>
                   {simResult && simResult.ok && (

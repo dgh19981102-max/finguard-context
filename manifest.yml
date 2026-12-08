@@ -52,6 +52,8 @@ modules:
           - run-hybrid-dual-audit
           - query-regulatory-graph
           - record-compliance-decision
+          - simulate-remediation-impact
+          - compile-policy-rules
   rovo:mcp:
     - key: finguard-mcp-server
       name: FinGuard Compliance MCP
@@ -60,6 +62,8 @@ modules:
         - run-hybrid-dual-audit
         - query-regulatory-graph
         - record-compliance-decision
+        - simulate-remediation-impact
+        - compile-policy-rules
   action:
     - key: audit-jira-change
       name: Audit Jira Financial Change
@@ -109,6 +113,30 @@ modules:
           title: Decision Rationale
           type: string
           description: Short justification for the recorded governance decision.
+    - key: simulate-remediation-impact
+      name: Simulate Remediation Impact (Shift-Left)
+      function: simulate-remediation-fn
+      actionVerb: GET
+      description: Preview how proposed compliance evidence changes a Jira issue deterministic risk score and failing controls before editing the ticket.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          description: Jira issue key to simulate remediation against (e.g. FIN-2).
+        draftEvidence:
+          title: Proposed Remediation Evidence
+          type: string
+          description: Draft evidence text (e.g. OOT backtesting metrics, MLRO sign-off, KMS AES-256) to evaluate risk delta.
+    - key: compile-policy-rules
+      name: Compile Confluence SOP Policy to Rules
+      function: compile-policy-fn
+      actionVerb: GET
+      description: Use native Forge Claude (@forge/llm) to compile a Confluence SOP page or built-in regulatory template (HKMA, SEC/Fed, EU DORA) into executable rules and compute live Policy Drift across Jira.
+      inputs:
+        sourceId:
+          title: Policy Page or Template ID
+          type: string
+          description: Confluence page ID or built-in template ID (builtin-hkma-or2, builtin-sec-sr117, or builtin-eu-dora).
   function:
     - key: resolver
       handler: jira-global-page.handler
@@ -124,6 +152,10 @@ modules:
       handler: jira-global-page.queryRegulatoryGraphAction
     - key: record-decision-fn
       handler: jira-global-page.recordComplianceDecisionAction
+    - key: simulate-remediation-fn
+      handler: jira-global-page.simulateRemediationAction
+    - key: compile-policy-fn
+      handler: jira-global-page.compilePolicyRulesAction
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
@@ -148,3 +180,11 @@ app:
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/29c56b43-b6c6-4c30-a3b4-e752a177083b
+  rovo:
+    tag: finguard
+    description: Neuro-Symbolic 45/55 financial compliance, SOP compiler, and release gate for Jira.
+    keywords:
+      - fintech
+      - compliance
+      - aml
+      - mcp

@@ -284,7 +284,7 @@ export function auditFinancialChange(rawIssue, confluencePolicies = [], graphCon
     '监管', '报备', '制度', '合规',
   ]);
   const livePolicyMatches = matchPoliciesForCheck(confluencePolicies, [
-    'hkma', 'sec', 'aml', 'compliance', 'risk', 'change', 'control', 'sop', 'policy', 'audit',
+    'hkma', 'sec', 'aml', 'dora', 'resilience', 'compliance', 'risk', 'change', 'control', 'sop', 'policy', 'audit',
   ]);
 
   if (regCitationHits.length === 0 && livePolicyMatches.length === 0) {
@@ -423,6 +423,7 @@ export function auditFinancialChange(rawIssue, confluencePolicies = [], graphCon
   const bcpHits = hasAny(textLower, [
     'rollback', 'backout', 'canary', 'feature flag', 'circuit breaker', 'kill switch',
     'fallback', 'dr ', 'disaster recovery', 'bcp', 'runbook', 'staged rollout',
+    'ict resilience', 'dora art',
     '回滚', '熔断', '灰度', '应急预案',
   ]);
   if (bcpHits.length === 0) {
@@ -835,4 +836,72 @@ export function evaluateReleaseGateState(effectiveVerdict, ledgerEntries = [], i
     approvedBy: null,
     reason: 'No blocking controls active.',
   };
+}
+
+/**
+ * Generate an executive CRO / Board / Regulatory Committee Markdown report across the entire portfolio.
+ */
+export function generatePortfolioExecutiveReport(payload = {}) {
+  const issues = Array.isArray(payload.auditedIssues) ? payload.auditedIssues : [];
+  const stats = payload.stats || {};
+  const domainBreakdown = Array.isArray(payload.domainBreakdown) ? payload.domainBreakdown : [];
+  const customRules = Array.isArray(payload.customRules) ? payload.customRules : [];
+  const integrity = payload.ledgerIntegrity || { verified: true, totalRecords: 0, latestHash: 'GENESIS' };
+  const generatedAt = payload.generatedAt || new Date().toISOString();
+
+  const issueRows =
+    issues.length > 0
+      ? issues
+          .map(
+            (it) =>
+              `| ${it.issueKey} | ${String(it.summary || '').slice(0, 48)} | **${it.complianceStatus}** | ${it.riskScore}/100 (Rule ${it.ruleScore} / AI ${it.llmScore ?? 'pending'}) | ${it.gateStatus || 'OPEN'} |`
+          )
+          .join('\n')
+      : '| (none) | No Jira changes scanned | — | — | — |';
+
+  const domainMap = {};
+  for (const row of domainBreakdown) {
+    if (!domainMap[row.domain]) domainMap[row.domain] = { FAIL: 0, WARN: 0 };
+    domainMap[row.domain][row.status] = row.count || 0;
+  }
+  const domainLines = Object.entries(domainMap)
+    .map(([dom, cnt]) => `- **${dom}:** ${cnt.FAIL} FAIL, ${cnt.WARN} WARN`)
+    .join('\n');
+
+  const highRiskHighlights = issues
+    .filter((i) => i.complianceStatus === 'BLOCKED' || i.complianceStatus === 'ESCALATED_HUMAN_REVIEW')
+    .map((i) => `- **${i.issueKey}** (\`${i.complianceStatus}\`, ${i.riskScore}/100): ${i.topFinding}`)
+    .join('\n');
+
+  const customRuleLines =
+    customRules.length > 0
+      ? customRules.map((r) => `- \`${r.code}\` **${r.name}** (${r.framework}, +${r.penalty} pts)`).join('\n')
+      : '- Using 6 built-in regulatory domains (AML-01 .. MRM-06); no custom institutional rules activated yet.';
+
+  return [
+    `# FinGuard Context — CRO & Regulatory Board Governance Report`,
+    ``,
+    `- **Generated At (UTC):** ${generatedAt}`,
+    `- **Active Policy Profile:** ${payload.policyLabel || 'Standard Banking'}`,
+    `- **Runtime Boundary:** 100% Runs on Atlassian Forge (Zero External Egress · Native @forge/llm Claude)`,
+    `- **Teamwork Graph Source:** \`${payload.graphSource || 'fallback'}\``,
+    `- **SHA-256 Ledger Integrity:** **${integrity.verified ? 'VERIFIED' : 'TAMPERED'}** (${integrity.totalRecords || 0} entries, Head Hash: \`${integrity.latestHash || 'GENESIS'}\`)`,
+    ``,
+    `## Executive Portfolio Telemetry`,
+    `- **Scanned Changes:** ${stats.scanned || 0} | **BLOCKED:** ${stats.blocked || 0} | **ESCALATED (Human Review):** ${stats.escalated || 0} | **CONDITIONAL:** ${stats.conditional || 0} | **PASS:** ${stats.pass || 0}`,
+    ``,
+    `## Portfolio Audit & Release Gate Matrix`,
+    `| Jira ID | Summary | Effective Verdict | Risk Breakdown | Workflow Gate |`,
+    `|---|---|---|---|---|`,
+    issueRows,
+    ``,
+    `## High-Risk & Escalated Findings`,
+    highRiskHighlights || '- No active BLOCKED or ESCALATED changes.',
+    ``,
+    `## 6-Domain Regulatory Control Violations`,
+    domainLines || '- No domain telemetry.',
+    ``,
+    `## AI-Compiled & Institutional Rules`,
+    customRuleLines,
+  ].join('\n');
 }
